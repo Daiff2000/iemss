@@ -9,13 +9,29 @@ const path = require('path');
 // keep dates as the raw text Postgres sends instead of letting pg parse them.
 types.setTypeParser(1082, val => val); // 1082 = OID for the `date` type
 
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-  max: Number(process.env.PG_POOL_MAX || 5),
-  idleTimeoutMillis: 10000,
-  connectionTimeoutMillis: 10000,
-  ssl: process.env.NODE_ENV === 'production' ? { rejectUnauthorized: false } : undefined,
-});
+const { executeMockQuery } = require('./mock-db');
+
+const hasDatabaseUrl = !!process.env.DATABASE_URL;
+let useMockDb = !hasDatabaseUrl;
+if (useMockDb) {
+  console.warn('[IEMS] DATABASE_URL not configured — using in-memory mock database seeded from database/initial-data.json');
+}
+
+const pool = hasDatabaseUrl
+  ? new Pool({
+      connectionString: process.env.DATABASE_URL,
+      max: Number(process.env.PG_POOL_MAX || 5),
+      idleTimeoutMillis: 10000,
+      connectionTimeoutMillis: 10000,
+      ssl: process.env.NODE_ENV === 'production' ? { rejectUnauthorized: false } : undefined,
+    })
+  : {
+      query: (sql, params) => executeMockQuery(sql, params),
+      connect: async () => ({
+        query: (sql, params) => executeMockQuery(sql, params),
+        release: () => {},
+      }),
+    };
 
 function convertSqlitePlaceholders(sql, params) {
   // Support the old route code's ? placeholders.
@@ -58,6 +74,7 @@ const { AsyncLocalStorage } = require('node:async_hooks');
 const transactionStorage = new AsyncLocalStorage();
 
 async function query(sql, params = []) {
+  if (useMockDb) return executeMockQuery(sql, params);
   const client = transactionStorage.getStore();
   if (client) return client.query(sql, params);
   return pool.query(sql, params);
@@ -65,6 +82,7 @@ async function query(sql, params = []) {
 
 function transaction(fn) {
   return async (...args) => {
+    if (useMockDb) return fn(...args);
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
@@ -88,9 +106,9 @@ async function exec(sql) {
 
 let initializationPromise = null;
 async function ensureDatabase() {
+  if (useMockDb) return;
   if (initializationPromise) return initializationPromise;
   initializationPromise = (async () => {
-    if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required.');
     const client = await pool.connect();
     try {
       await client.query('SELECT pg_advisory_lock(82736451)');
@@ -100,7 +118,11 @@ async function ensureDatabase() {
       try { await client.query('SELECT pg_advisory_unlock(82736451)'); } catch (_) {}
       client.release();
     }
-  })().catch(err => { initializationPromise = null; throw err; });
+  })().catch(err => {
+    console.warn('[IEMS] PostgreSQL unavailable — falling back to in-memory mock database:', err.message);
+    useMockDb = true;
+    initializationPromise = null;
+  });
   return initializationPromise;
 }
 

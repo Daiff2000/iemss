@@ -37,6 +37,9 @@ function legacyHtmlRoutes() {
 export default defineConfig({
   plugins: [react(), legacyHtmlRoutes()],
   server: {
+    host: '0.0.0.0',
+    port: 3000,
+    allowedHosts: true,
     // `npm run dev` only serves the frontend. Point /api at a locally running
     // backend (node backend/server.js behind a small listener, or `vercel dev`)
     // so login and every data call work in development too.

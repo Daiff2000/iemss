@@ -464,6 +464,7 @@ router.post('/import-master', requireAuth, requireUploader, async (req, res) => 
       const supervisorRecs = parsed.supervisorTargets || [];
       const tEmp = [], tName = [], tSection = [], tDate = [], tDaily = [], tMonthly = [], tMetrics = [];
       for (const rec of supervisorRecs) {
+        if (!rec.entryDate || !/^\d{4}-\d{2}-\d{2}$/.test(rec.entryDate)) continue;
         const empId = matchSupervisorName(rec.supervisorName, nameIndex, allEmployeesNow);
         if (empId) supervisorLinked++; else supervisorUnmatched++;
         tEmp.push(empId); tName.push(rec.supervisorName); tSection.push(rec.section); tDate.push(rec.entryDate);

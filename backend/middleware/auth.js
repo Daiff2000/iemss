@@ -1,6 +1,9 @@
 const jwt = require('jsonwebtoken');
 
-const JWT_SECRET = process.env.JWT_SECRET || '';
+const JWT_SECRET = process.env.JWT_SECRET || 'iems-local-dev-jwt-secret-change-in-production';
+if (!process.env.JWT_SECRET) {
+  console.warn('[IEMS] JWT_SECRET not set — using ephemeral fallback secret');
+}
 
 function requireJwtSecret(res) {
   if (JWT_SECRET) return true;

@@ -387,7 +387,7 @@ function parseSheet(xml, sharedStrings) {
 function excelSerialToDate(serial) {
   const n = Number(serial);
 
-  if (!Number.isFinite(n)) {
+  if (!Number.isFinite(n) || n < 1 || n > 100000) {
     return null;
   }
 
@@ -402,6 +402,11 @@ function excelSerialToDate(serial) {
     new Date(ms);
 
   if (Number.isNaN(date.getTime())) {
+    return null;
+  }
+
+  const year = date.getUTCFullYear();
+  if (year < 1900 || year > 2150) {
     return null;
   }
 
@@ -670,12 +675,32 @@ function parseFlexibleDate(value) {
   if (value === null || value === undefined || value === '') return null;
   if (typeof value === 'number') return excelSerialToDate(value);
   const text = String(value).trim();
+
+  const isoMatch = text.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})$/);
+  if (isoMatch) {
+    const [, y, mo, d] = isoMatch;
+    const candidate = `${y}-${mo.padStart(2, '0')}-${d.padStart(2, '0')}`;
+    const dt = new Date(`${candidate}T00:00:00Z`);
+    if (!Number.isNaN(dt.getTime()) && dt.toISOString().slice(0, 10) === candidate) {
+      const yr = dt.getUTCFullYear();
+      if (yr >= 1900 && yr <= 2150) return candidate;
+    }
+    return null;
+  }
+
   const m = text.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})$/);
   if (m) {
     let [, d, mo, y] = m;
     if (y.length === 2) y = `20${y}`;
-    return `${y.padStart(4, '0')}-${mo.padStart(2, '0')}-${d.padStart(2, '0')}`;
+    const candidate = `${y.padStart(4, '0')}-${mo.padStart(2, '0')}-${d.padStart(2, '0')}`;
+    const dt = new Date(`${candidate}T00:00:00Z`);
+    if (!Number.isNaN(dt.getTime()) && dt.toISOString().slice(0, 10) === candidate) {
+      const yr = dt.getUTCFullYear();
+      if (yr >= 1900 && yr <= 2150) return candidate;
+    }
+    return null;
   }
+
   const asNum = Number(text);
   if (Number.isFinite(asNum) && asNum > 0) return excelSerialToDate(asNum);
   return null;
@@ -1184,11 +1209,11 @@ function parseMasterWorkbook(buffer) {
 
     /**
      * Each employee occupies
-     * 17 rows.
+     * 18 rows.
      */
     for (
       let r = rowNum;
-      r <= rowNum + 16;
+      r <= rowNum + 17;
       r++
     ) {
       const row =
@@ -1203,6 +1228,10 @@ function parseMasterWorkbook(buffer) {
 
       if (!stageName) {
         continue;
+      }
+
+      if (r > rowNum && stageName === 'الحضور' && cleanText(row[2])) {
+        break;
       }
 
       const daily = {};

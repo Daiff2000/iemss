@@ -7,8 +7,10 @@
     "node": "22.x"
   },
   "scripts": {
-    "dev": "npm --prefix frontend run dev",
-    "build": "npm --prefix frontend ci --include=dev && npm --prefix frontend run build"
+    "dev": "(test -d frontend/node_modules || npm --prefix frontend install --include=dev) && npm --prefix frontend run build && node backend/server.js",
+    "build": "(test -d frontend/node_modules || npm --prefix frontend install --include=dev) && npm --prefix frontend run build",
+    "start": "node backend/server.js",
+    "lint": "npm --prefix frontend run lint"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
