@@ -3,21 +3,8 @@
   "version": "2.0.0",
   "private": true,
   "description": "IEMS Employee Management System",
-  "engines": {
-    "node": "22.x"
-  },
   "scripts": {
-    "dev": "(test -d frontend/node_modules || npm --prefix frontend install --include=dev) && npm --prefix frontend run build && node backend/server.js",
-    "build": "(test -d frontend/node_modules || npm --prefix frontend install --include=dev) && npm --prefix frontend run build",
-    "start": "node backend/server.js",
-    "lint": "npm --prefix frontend run lint"
-  },
-  "dependencies": {
-    "bcryptjs": "^2.4.3",
-    "cors": "^2.8.5",
-    "dotenv": "^16.4.5",
-    "express": "^5.1.0",
-    "jsonwebtoken": "^9.0.2",
-    "pg": "^8.16.3"
+    "dev": "npm --prefix frontend run dev",
+    "build": "npm --prefix frontend ci && npm --prefix frontend run build"
   }
 }
